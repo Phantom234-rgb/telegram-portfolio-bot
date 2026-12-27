@@ -1,6 +1,8 @@
 """Telegram-портфолио Кирилла. Python 3.10+, без сторонних библиотек."""
 import os
 import json
+import re
+import sys
 import time
 import logging
 import sqlite3
@@ -176,7 +178,7 @@ def message(m):
         return
     user = m.get("from", {})
     uid = user.get("id")
-    is_admin = uid == ADMIN_ID
+    is_admin = ADMIN_ID > 0 and uid == ADMIN_ID and chat == ADMIN_ID
     t = m.get("text", "").strip()
     cmd = t.split()[0].split("@")[0] if t.startswith("/") else ""
     if cmd == "/id":
@@ -333,13 +335,20 @@ def message(m):
 def main():
     global TOKEN, ADMIN_ID
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    TOKEN = os.getenv("BOT_TOKEN") or getpass("Токен бота (ввод скрыт): ")
-    ADMIN_ID = int(os.getenv("ADMIN_ID") or input("Ваш числовой Telegram ID (0 — режим определения ID): "))
-    if not TOKEN.strip():
-        raise SystemExit("Токен не указан.")
-    TOKEN = TOKEN.strip()
-    if ADMIN_ID < 0:
-        raise SystemExit("ADMIN_ID должен быть положительным числом или 0.")
+    interactive = sys.stdin.isatty()
+    token = os.getenv("BOT_TOKEN", "").strip()
+    if not token and interactive:
+        token = getpass("Токен бота (ввод скрыт): ").strip()
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+        raise SystemExit("Укажите действующий токен в переменной BOT_TOKEN.")
+    admin_id = os.getenv("ADMIN_ID", "").strip()
+    if not admin_id and interactive:
+        admin_id = input("Ваш числовой Telegram ID (0 — режим определения ID): ").strip()
+    if not re.fullmatch(r"[0-9]{1,16}", admin_id):
+        raise SystemExit("Укажите числовой Telegram ID владельца в переменной ADMIN_ID.")
+    TOKEN, ADMIN_ID = token, int(admin_id)
+    if os.name == "posix":
+        os.umask(0o077)
     init_db()
     try:
         me = api("getMe")
@@ -349,7 +358,7 @@ def main():
             {"command": "id", "description": "Мой Telegram ID"}, {"command": "cancel", "description": "Отмена"}])
     except APIError as error:
         LOG.error("Не удалось запустить бота: %s", error)
-        return
+        raise SystemExit(1) from None
     LOG.info("Запущен @%s", me["username"])
     offset = None
     while True:
