@@ -22,7 +22,7 @@ ADMIN = [["➕ Добавить проект", "✏️ Редактироват�
 CANCEL = [["❌ Отмена"]]
 DEFAULTS = {
     "prices": "Стоимость и сроки обсуждаются индивидуально после изучения задачи.",
-    "contact": "Чтобы связаться со мной, нажмите «Заказать проект» и опишите вашу задачу.\n\nTelegram: @Phantom0000000"
+    "contact": "Чтобы связаться со мной, нажмите «Заказать проект» и опишите вашу задачу.\n\nTelegram: @Phantom000000000"
 }
 FIELDS = {"Услуги и цены": "prices", "Контакты": "contact"}
 PORTFOLIO_INTRO = (
@@ -81,6 +81,9 @@ def init_db():
             created TEXT DEFAULT CURRENT_TIMESTAMP);
         """)
         c.executemany("INSERT OR IGNORE INTO settings VALUES (?,?)", DEFAULTS.items())
+        previous_contact = DEFAULTS["contact"].replace("@Phantom000000000", "@Phantom0000000")
+        c.execute("UPDATE settings SET value=? WHERE key='contact' AND value=?",
+                  (DEFAULTS["contact"], previous_contact))
 
 def get_setting(key):
     with db() as c:
